@@ -696,8 +696,18 @@ inline reshade::api::resource_view GetResourceViewClone(
   reshade::api::resource_view clone = {0u};
   std::optional<utils::resource::ResourceViewInfo> view_info = std::nullopt;
   utils::resource::GetResourceViewInfo(view, [&](const utils::resource::ResourceViewInfo& info) {
-    assert(!info.destroyed && "GetResourceViewClone called on destroyed resource view.");
-    if (info.destroyed || info.is_clone) return;
+    if (info.destroyed) {
+      // The game can free views (e.g. on zone change) while they are still referenced.
+#ifdef DEBUG_LEVEL_1
+      std::stringstream s;
+      s << "utils::resource::upgrade::GetResourceViewClone(skipping destroyed view: ";
+      s << PRINT_PTR(view.handle);
+      s << ")";
+      reshade::log::message(reshade::log::level::debug, s.str().c_str());
+#endif
+      return;
+    }
+    if (info.is_clone) return;
     if (info.original_resource.handle == 0u) return;
     if (!info.clone_enabled && options.require_enabled && !options.activate) return;
 
